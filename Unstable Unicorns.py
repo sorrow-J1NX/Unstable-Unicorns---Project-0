@@ -5,7 +5,6 @@ import tkinter as tk
 from tkinter import messagebox, simpledialog
 
 # IMAGES
-# Put the path to your folder of card images here.
 IMAGE_FOLDER = r"C:\Users\coold\Computer Science\Unstable Unicorns\Unstable Unicorns Card Images"
 IMAGE_EXTENSION = ".png"
 CARD_BACK = IMAGE_FOLDER + "card_back" + IMAGE_EXTENSION
@@ -52,9 +51,6 @@ HAND_LIMIT = 7
 
 
 #create cards and decks
-# Every card is given a short image name (like "red"). The full path is built from
-# IMAGE_FOLDER + type + "_" + name + IMAGE_EXTENSION, e.g. bby_red.png,
-# so the card and its picture are linked together.
 
 class Card:
     # Optional extras used by the newer cards. Every card type below inherits these,
@@ -67,6 +63,7 @@ class Card:
 
 
 class BabyCorns(Card):
+    path = IMAGE_FOLDER
     def __init__(self, type, name, amount, image):
         self.name = name
         self.type = type
@@ -75,6 +72,7 @@ class BabyCorns(Card):
         self.image = IMAGE_FOLDER + "\\" + type + "_" + image + IMAGE_EXTENSION
 
 class BasicCorns(Card):
+    path = IMAGE_FOLDER
     def __init__(self, type, name, amount, image):
         self.name = name
         self.type = type
@@ -83,6 +81,7 @@ class BasicCorns(Card):
         self.image = IMAGE_FOLDER + "\\" + type + "_" + image + IMAGE_EXTENSION
 
 class MagicCorns(Card):
+    path = IMAGE_FOLDER
     def __init__(self, type, name, amount, ability, image):
         self.name = name
         self.type = type
@@ -91,6 +90,7 @@ class MagicCorns(Card):
         self.image = IMAGE_FOLDER + "\\" + type + "_" + image + IMAGE_EXTENSION
 
 class MagicSpell(Card):
+    path = IMAGE_FOLDER
     def __init__(self, type, name, amount, ability, image):
         self.name = name
         self.type = type
@@ -100,6 +100,7 @@ class MagicSpell(Card):
 
 
 class Interrupts(Card):
+    path = IMAGE_FOLDER
     def __init__(self, type, name, amount, ability, image):
         self.name = name
         self.type = type
@@ -110,6 +111,7 @@ class Interrupts(Card):
 
 class Upgrades(Card):
     # ability is a text tag that the game checks for (see helper functions)
+    path = IMAGE_FOLDER
     def __init__(self, type, name, amount, ability, image):
         self.name = name
         self.type = type
@@ -120,6 +122,7 @@ class Upgrades(Card):
 
 class Downgrades(Card):
     # ability is a text tag that the game checks for (see helper functions)
+    path = IMAGE_FOLDER
     def __init__(self, type, name, amount, ability, image):
         self.name = name
         self.type = type
@@ -155,7 +158,7 @@ current = 0          # whose turn it is (0 = player 1)
 actions_left = 0
 hidden = True        # hides the hand while passing the screen around
 game_over = False
-extra_turns = 0      # extra turns waiting to be taken (Time Warp)
+extra_turns = 0      # extra turns waiting to be taken
 skip_actions = False # set by cards that end your turn before the action phase
 borrowed = []        # (original owner, card) pairs to give back at end of turn
 playing_card = None  # the spell that is being played right now
@@ -989,7 +992,7 @@ image_cache = {}   # keeps pictures alive (tkinter forgets them otherwise)
 
 
 # CARD DESCRIPTIONS (shown in the bubble when you hover over a card in your hand)
-# The key is the card's name, so if you rename a card, rename its key here too.
+# The key is the card's name, so if you rename a card, rename its key here too, YOU BIG IDIOT, never again
 TYPE_LABELS = {"bby": "Baby Unicorn", "bsc": "Basic Unicorn", "mgc": "Magic Unicorn",
                "spl": "Spell", "int": "Instant", "upg": "Upgrade", "dwn": "Downgrade"}
 
