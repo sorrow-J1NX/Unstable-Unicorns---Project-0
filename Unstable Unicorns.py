@@ -748,6 +748,66 @@ def recycle_begin(card, p):
         skip_actions = True
 
 
+# CARDS THAT WOULD DO NOTHING CAN'T BE PLAYED
+# Each check gets (player, the card being played) and returns True when playing the
+# card right now would change nothing. Only spells are checked: a unicorn, upgrade or
+# downgrade always changes something (it joins a stable). The checks are keyed by the
+# spell's ability function, so renaming a card doesn't break them.
+
+def hand_size(q, card):
+    # cards in q's hand, not counting the card that is being played
+    return len([c for c in hands[q] if c is not card])
+
+def deck_has_cards():
+    return len(deck) + len(discard_pile) > 0
+
+def anyone_has_card(p):
+    # True if your stable, or an unprotected stable, holds a card a spell could affect
+    for q in range(players):
+        if q == p or not protected(q):
+            for c in stables[q]:
+                if "immune" not in c.tags:
+                    return True
+    return False
+
+def any_up_or_downgrade():
+    for s in stables:
+        for c in s:
+            if is_upgrade_or_downgrade(c):
+                return True
+    return False
+
+NO_EFFECT = {
+    card_surge: lambda p, card: not deck_has_cards(),
+    borrow: lambda p, card: not any(can_enter(p, c) for o, c in enemy_unicorns(p)),
+    second_chance: lambda p, card: not any(is_unicorn(c) and can_enter(p, c) for c in discard_pile),
+    unicorn_poison: lambda p, card: len(find_cards(p, "any", is_unicorn, harm=True)) == 0,
+    unicorn_swap: lambda p, card: (not any(is_unicorn(c) and "immune" not in c.tags for c in stables[p])
+                                   or len(enemy_unicorns(p)) == 0),
+    shake_up: lambda p, card: (sum(hand_size(q, card) for q in range(players)) == 0
+                               and len(discard_pile) == 0),
+    bounce_back: lambda p, card: not anyone_has_card(p),
+    mass_recall: lambda p, card: not anyone_has_card(p),
+    hand_swap: lambda p, card: (hand_size(p, card) == 0
+                                and all(len(hands[q]) == 0 for q in range(players) if q != p)),
+    peek_and_steal: lambda p, card: all(len(hands[q]) == 0 for q in range(players) if q != p),
+    baby_plague: lambda p, card: not any(
+        (q == p or not protected(q)) and any(is_unicorn(c) and "immune" not in c.tags for c in stables[q])
+        for q in range(players)),
+    dark_ritual: lambda p, card: len(stables[p]) == 0,
+    clean_slate: lambda p, card: not any_up_or_downgrade() and len(discard_pile) == 0,
+    deep_draw: lambda p, card: not deck_has_cards() and hand_size(p, card) == 0,
+    disenchant: lambda p, card: len(find_cards(p, "any", is_upgrade_or_downgrade, harm=True)) == 0,
+    rearrange: lambda p, card: not any_up_or_downgrade(),
+}
+
+def would_do_nothing(p, card):
+    if card.type != "spl":
+        return False
+    check = NO_EFFECT.get(card.ability)
+    return check is not None and check(p, card)
+
+
 # THE CARDS
 
 #nursery cards
@@ -927,6 +987,122 @@ COLORS = {"bby": "#f8b4d9", "bsc": "#c9b8f5", "mgc": "#8fd3f4",
 
 image_cache = {}   # keeps pictures alive (tkinter forgets them otherwise)
 
+
+# CARD DESCRIPTIONS (shown in the bubble when you hover over a card in your hand)
+# The key is the card's name, so if you rename a card, rename its key here too.
+TYPE_LABELS = {"bby": "Baby Unicorn", "bsc": "Basic Unicorn", "mgc": "Magic Unicorn",
+               "spl": "Spell", "int": "Instant", "upg": "Upgrade", "dwn": "Downgrade"}
+
+DESCRIPTIONS = {
+    # original cards
+    "Rhinocorn": "When this enters your stable, destroy a unicorn in another player's stable.",
+    "Llamacorn": "When this enters your stable, draw 2 cards, then discard 1.",
+    "Unicorn Wizard": "When this enters your stable, take a card from the discard pile into your hand.",
+    "Card Surge": "Draw 2 cards.",
+    "Borrow": "Steal a unicorn from another player's stable.",
+    "Second Chance": "Bring a unicorn from the discard pile into your stable.",
+    "Neigh": "Play it on another player's turn to cancel the card they are playing.",
+    "Rainbow Aura": "Other players can't target the cards in this stable.",
+    "Double Dutch": "At the start of your turn, draw 1 extra card.",
+    "Blinding Light": "Your unicorns don't count toward winning while this is in your stable.",
+    "Heavy Hooves": "Your hand limit is 5 instead of 7.",
+    # new magic unicorns
+    "Extremely Fertile Unicorn": "At the start of your turn, you may discard a card to take a baby unicorn from the nursery into your hand.",
+    "Black Knight Unicorn": "If another unicorn in your stable would be destroyed, you may sacrifice this card instead.",
+    "Greedy Flying Unicorn": "When this enters your stable, draw a card. If it would be sacrificed or destroyed, return it to your hand instead.",
+    "Summoner Unicorn": "When this enters your stable, bring a unicorn from your hand into your stable.",
+    "Pickpocket Unicorn": "When this enters your stable, choose a player and take a random card from their hand.",
+    "Ginormous Unicorn": "Counts as 2 unicorns when scoring.",
+    "Rainbow Unicorn": "Can only enter if you have a basic unicorn in your stable. At the start of your turn, you may bring a basic unicorn from your hand into your stable.",
+    "Neigh Collector Unicorn": "When this enters your stable, take an instant from the discard pile into your hand. If it would be sacrificed or destroyed, return it to your hand instead.",
+    "Gloomfinder Unicorn": "When this enters your stable, you may search the deck for a downgrade and add it to your hand. Shuffle the deck.",
+    "Purifier Unicorn": "When this enters your stable, destroy all downgrade cards.",
+    "Puppicorn": "At the start of any player's turn, this unicorn moves to that player's stable.",
+    "Alluring Narwhal": "When this enters your stable, you may steal an upgrade card.",
+    "Angel Unicorn": "At the start of your turn, you may sacrifice this card to bring a unicorn from the discard pile into your stable.",
+    "Unicorn Phoenix": "When this enters your stable, discard a card. If it is sacrificed or destroyed, it comes back to your stable if you have at least 1 card in your hand.",
+    "Classy Narwhal": "When this enters your stable, search the deck for an upgrade, add it to your hand, and shuffle the deck.",
+    "Magical Kittencorn": "Can't be destroyed or affected by spells.",
+    "Hex Unicorn": "When this enters your stable, you may make a player discard a card. If it would be sacrificed or destroyed, return it to your hand instead.",
+    "Chainsaw Unicorn": "When this enters your stable, you may destroy an upgrade or downgrade card.",
+    "Magical Flying Unicorn": "When this enters your stable, you may take a spell from the discard pile into your hand. If it would be sacrificed or destroyed, return it to your hand instead.",
+    "Kamikaze Unicorn": "When this enters your stable, you may sacrifice it to destroy a unicorn.",
+    "Mermaid Unicorn": "When this enters your stable, choose a player and return a card from their stable to their hand.",
+    "Stabby the Unicorn": "If this is sacrificed or destroyed, you may destroy a unicorn.",
+    "Extremely Destructive Unicorn": "When this enters your stable, every player must sacrifice a unicorn.",
+    "Sea Seeker Unicorn": "When this enters your stable, search the deck for a card with 'narwhal' in its name, add it to your hand, and shuffle the deck.",
+    "Graveyard Unicorn": "When this enters your stable, take a unicorn from the discard pile into your hand. If it would be sacrificed or destroyed, return it to your hand instead.",
+    "Queen Bee Unicorn": "Basic unicorns can't enter any other player's stable.",
+    # new spells
+    "Change of Luck": "Draw 2 cards, discard 3, then take another turn.",
+    "Unicorn Poison": "Destroy a unicorn.",
+    "Unicorn Swap": "Give one of your unicorns to another player's stable, then steal a unicorn from that stable.",
+    "Mystical Vortex": "Every player discards a card, then the discard pile is shuffled into the deck.",
+    "Back Kick": "Choose a player. Return a card from their stable to their hand, then they discard a card.",
+    "Glitter Tornado": "Return a card in each player's stable to its owner's hand.",
+    "Unfair Bargain": "Trade hands with another player.",
+    "Blatant Thievery": "Look at another player's hand and steal 1 card.",
+    "Unicorn Shrink Ray": "Choose a player. All their unicorns go to the discard pile and they get the same number of baby unicorns from the nursery.",
+    "Two-For-One": "Sacrifice a card, then destroy 2 cards.",
+    "Reset Button": "Every player sacrifices all their upgrades and downgrades. Shuffle the discard pile into the deck.",
+    "Shake Up": "Shuffle this card, your hand and the discard pile into the deck, then draw 5 cards.",
+    "Good Deals": "Draw 3 cards, then discard 1.",
+    "Targeted Destruction": "Destroy an upgrade or downgrade card.",
+    "Re-Target": "Move an upgrade or downgrade card from any stable to another player's stable.",
+    # new upgrades
+    "Summoning Ritual": "At the start of your turn, you may discard 2 unicorns from your hand to bring a unicorn from the discard pile into your stable.",
+    "Yay": "The owner of this stable can't have their cards neighed.",
+    "Glitter Bomb": "At the start of your turn, you may sacrifice a card. If you do, destroy a card.",
+    "Unicorn Lasso": "At the start of your turn, you may steal a unicorn from another player's stable. At the end of your turn, return it.",
+    "Bountiful Harvest": "Can only enter a stable that has a basic unicorn. At the start of your turn, draw 2 cards instead of 1.",
+    "Double Time": "At the start of your turn, you get 2 actions.",
+    "Sadistic Ritual": "At the start of your turn, sacrifice a unicorn, then draw a card.",
+    "Recycle Altar": "At the start of your turn, you may discard a unicorn to take a unicorn from the discard pile into your hand. Then your turn ends.",
+    # new downgrades
+    "Muted": "You can't play instants (Neigh).",
+    "Barbed Wire": "Each time a unicorn enters or leaves this stable, discard a card.",
+    "Silence": "Triggered effects of unicorns in this stable don't trigger.",
+    "Tiny Stable": "If this stable has more than 5 unicorns, sacrifice a unicorn.",
+    "Nanny Cam": "The owner's hand is visible to all players (shown in a separate window).",
+    "Broken Stable": "You can't play upgrade cards.",
+}
+
+def describe(card):
+    text = DESCRIPTIONS.get(card.name)
+    if text is None:
+        if card.type == "bby":
+            text = "Counts as a unicorn. Goes back to the nursery when it leaves a stable."
+        elif card.type == "bsc":
+            text = "No effect. Counts as a unicorn."
+        else:
+            text = "No description yet."
+    return card.name + " (" + TYPE_LABELS[card.type] + ")\n" + text
+
+tip_win = None     # the little hover bubble
+
+def hide_tip():
+    global tip_win
+    if tip_win is not None:
+        tip_win.destroy()
+        tip_win = None
+
+def show_tip(event, card):
+    global tip_win
+    hide_tip()
+    tip_win = tk.Toplevel(root)
+    tip_win.wm_overrideredirect(True)          # no title bar, just the bubble
+    tk.Label(tip_win, text=describe(card), justify="left", wraplength=280,
+             bg="#fffbd0", fg="#222", relief="solid", bd=1, padx=8, pady=6,
+             font=("Arial", 10)).pack()
+    tip_win.update_idletasks()
+    w = tip_win.winfo_reqwidth()
+    h = tip_win.winfo_reqheight()
+    x = min(event.x_root + 12, tip_win.winfo_screenwidth() - w - 8)
+    y = event.y_root - h - 18                  # above the pointer so it never covers it
+    if y < 0:
+        y = event.y_root + 24
+    tip_win.wm_geometry("+" + str(max(x, 0)) + "+" + str(y))
+
 def load_image(path, size):
     key = (path, size)
     if key in image_cache:
@@ -942,7 +1118,7 @@ def load_image(path, size):
     image_cache[key] = img
     return img
 
-def card_widget(parent, card, size, command=None, label=None):
+def card_widget(parent, card, size, command=None, label=None, tooltip=False):
     w, h = size
     c = tk.Canvas(parent, width=w, height=h, highlightthickness=1,
                   highlightbackground="#333")
@@ -956,8 +1132,11 @@ def card_widget(parent, card, size, command=None, label=None):
     if label:
         c.create_rectangle(0, h - 14, w, h, fill="#222", outline="")
         c.create_text(w // 2, h - 7, text=label, fill="white", font=("Arial", 8))
+    if tooltip:
+        c.bind("<Enter>", lambda e: show_tip(e, card))
+        c.bind("<Leave>", lambda e: hide_tip())
     if command is not None:
-        c.bind("<Button-1>", lambda e: command())
+        c.bind("<Button-1>", lambda e: (hide_tip(), command()))
         c.configure(cursor="hand2")
     return c
 
@@ -1084,6 +1263,10 @@ def play_card(i):
         return
     if (is_unicorn(card) or card.type == "upg") and not can_enter(p, card):
         messagebox.showinfo("Can't play", card.name + " can't enter your stable right now.")
+        return
+    if would_do_nothing(p, card):
+        messagebox.showinfo("Can't play", card.name + " would have no effect right now, "
+                            "so it can't be played.")
         return
 
     hands[p].pop(i)
@@ -1214,6 +1397,7 @@ hand_frame = tk.Frame(root, bd=2, relief="groove")
 hand_frame.pack(fill="x", padx=6, pady=6)
 
 def refresh():
+    hide_tip()          # the card under the mouse is about to be redrawn
     for w in board.winfo_children():
         w.destroy()
     for w in hand_frame.winfo_children():
@@ -1247,7 +1431,8 @@ def refresh():
                   " action(s) left: play a card or draw one")
     tk.Button(hand_frame, text="Draw a card\n(use your action)", command=draw_action).pack(side="left", padx=8)
     for i, card in enumerate(hands[current]):
-        card_widget(hand_frame, card, BIG, command=lambda i=i: play_card(i)).pack(side="left", padx=3, pady=4)
+        card_widget(hand_frame, card, BIG, command=lambda i=i: play_card(i),
+                    tooltip=True).pack(side="left", padx=3, pady=4)
 
 
 # SET UP
