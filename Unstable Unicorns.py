@@ -46,7 +46,7 @@ stables = [p1, p2, p3, p4, p5, p6, p7, p8][:players]
 hands = [h1, h2, h3, h4, h5, h6, h7, h8][:players]
 
 WIN_UNICORNS = 7      # unicorns in your stable needed to win
-START_HAND = 5
+START_HAND = 4        #this is 4, but the hand size will be 5
 HAND_LIMIT = 7
 
 
@@ -410,7 +410,7 @@ def llamacorn(p):
     # draw 2 cards, then discard 1
     draw_card(p)
     draw_card(p)
-    discard_from_hand(p, "Llamacorn: discard a card")
+    discard_from_hand(p, "Unicorn on the Cob: discard a card")
 
 def unicorn_wizard(p):
     # take a card from the discard pile back into your hand
@@ -754,8 +754,7 @@ def recycle_begin(card, p):
 # CARDS THAT WOULD DO NOTHING CAN'T BE PLAYED
 # Each check gets (player, the card being played) and returns True when playing the
 # card right now would change nothing. Only spells are checked: a unicorn, upgrade or
-# downgrade always changes something (it joins a stable). The checks are keyed by the
-# spell's ability function, so renaming a card doesn't break them.
+# downgrade always changes something (it joins a stable).
 
 def hand_size(q, card):
     # cards in q's hand, not counting the card that is being played
